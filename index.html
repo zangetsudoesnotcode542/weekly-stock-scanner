@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f7f4ee;
+    --card: #fdfbf7;
+    --raised: #efe9df;
+    --ink: #1c2b47;
+    --ink-2: #47526b;
+    --ink-3: #5f687c;
+    --rule: rgba(28, 43, 71, 0.1);
+    --rule-strong: rgba(28, 43, 71, 0.18);
+    --accent: #c2571a;
+    --accent-ink: #a3470f;
+    --accent-wash: rgba(194, 87, 26, 0.07);
+    --hm-red: #a3392e;
+    --negative: #b42318;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 14px/20px var(--sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* top bar */
+  .bar {
+    position: sticky; top: 0; z-index: 5;
+    height: 56px; padding: 0 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule-strong);
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  .brand h1 { margin: 0; font: 500 22px/1 var(--serif); letter-spacing: -0.01em; }
+  .brand span { color: var(--ink-3); font-size: 13px; }
+  .btn {
+    height: 36px; padding: 0 16px; border-radius: 8px;
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid var(--rule-strong); background: var(--card);
+    color: var(--ink); font-weight: 500; text-decoration: none; cursor: pointer;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+  }
+  .btn:hover { background: var(--raised); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: #fdfbf7; }
+  .btn.primary:hover { background: #26375a; }
+  .btn[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+  .btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill: none; }
+
+  main { max-width: 1600px; margin: 0 auto; padding: 24px 32px 64px; }
+
+  /* upload strip */
+  .strip {
+    display: flex; align-items: center; gap: 16px;
+    padding: 12px 12px 12px 20px; border: 1px dashed var(--rule-strong); border-radius: 12px;
+    background: var(--card);
+    transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+  .strip.drag { border-color: var(--accent); background: var(--accent-wash); }
+  .strip .label { flex: 1; min-width: 0; color: var(--ink-2); }
+  .strip .label b { color: var(--ink); font-weight: 500; }
+  .strip .label.error { color: var(--negative); }
+  .strip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+  /* stats */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    margin: 32px 0 40px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule-strong);
+  }
+  .stat { padding: 16px 24px 20px; }
+  .stat + .stat { border-left: 1px solid var(--rule); }
+  .stat .k { color: var(--ink-2); font-size: 13px; }
+  .stat .v { margin-top: 8px; font: 500 32px/1 var(--sans); letter-spacing: -0.01em; }
+  .stat .s { margin-top: 8px; color: var(--ink-3); font-size: 13px; }
+
+  /* table */
+  .head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .head h2 { margin: 0; font: 400 28px/1.15 var(--serif); letter-spacing: -0.01em; }
+  .head p { margin: 0; color: var(--ink-3); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); }
+  th {
+    position: sticky; top: 56px; z-index: 2;
+    background: var(--paper); text-align: left; vertical-align: bottom;
+    padding: 12px; color: var(--ink-2); font-weight: 500; font-size: 13px;
+    border-bottom: 1px solid var(--ink);
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th.n, td.n { text-align: right; }
+  tbody tr { cursor: pointer; transition: background-color 120ms var(--ease); }
+  tbody tr:hover { background: var(--raised); }
+  tbody tr.both { background: var(--accent-wash); }
+  tbody tr.both:hover { background: rgba(194, 87, 26, 0.12); }
+  tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .rank { color: var(--ink-3); }
+  .sym { font-weight: 600; }
+  .sub { display: block; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+  .cat, td.sig { white-space: nowrap; }
+  .cat i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 1px; background: var(--ink-3); }
+  .cat.both i { background: var(--accent); }
+  .cat.both { color: var(--accent-ink); font-weight: 500; }
+  .none { color: var(--ink-3); }
+  td.why { color: var(--ink-2); max-width: 340px; }
+  .empty { padding: 48px 0; color: var(--ink-3); text-align: center; border-bottom: 1px solid var(--rule); }
+  .foot { margin-top: 24px; color: var(--ink-3); font-size: 13px; max-width: 72rem; }
+
+  /* detail panel */
+  .scrim {
+    position: fixed; inset: 0; z-index: 10; background: rgba(28, 43, 71, 0.18);
+    opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease);
+  }
+  .panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 11;
+    width: min(680px, 100vw); overflow-y: auto;
+    background: var(--card); border-left: 1px solid var(--rule-strong);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    padding: 24px 32px 40px;
+    opacity: 0; transform: translateX(12px); pointer-events: none;
+    transition: opacity 300ms var(--ease), transform 300ms var(--ease);
+  }
+  body.open .scrim { opacity: 1; pointer-events: auto; }
+  body.open .panel { opacity: 1; transform: none; pointer-events: auto; }
+  .p-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .p-top h3 { margin: 0; font: 400 36px/1.1 var(--serif); letter-spacing: -0.02em; }
+  .p-top .nm { margin-top: 4px; color: var(--ink-2); }
+  .icon-btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); margin: 24px 0 16px; border-top: 1px solid var(--rule-strong); }
+  .facts > div { padding: 12px 0; }
+  .facts .k { color: var(--ink-3); font-size: 12px; line-height: 16px; }
+  .facts .v { margin-top: 4px; font-weight: 500; font-size: 16px; }
+  .p-why { margin: 0 0 24px; color: var(--ink-2); }
+  .chart-title { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 8px; }
+  .chart-title h4 { margin: 0; font: 400 18px/1.2 var(--serif); }
+  .legend { display: flex; gap: 16px; color: var(--ink-3); font-size: 12px; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: 3px; background: var(--c); }
+  svg.chart { display: block; width: 100%; overflow: visible; }
+  .tip {
+    position: fixed; z-index: 12; pointer-events: none; min-width: 168px;
+    padding: 8px 12px; border-radius: 8px; background: var(--ink); color: #fdfbf7;
+    font-size: 12px; line-height: 18px; opacity: 0; transition: opacity 120ms var(--ease);
+  }
+  .tip b { font-weight: 500; }
+  .tip div { display: flex; justify-content: space-between; gap: 16px; }
+  .tip span { color: rgba(253, 251, 247, 0.7); }
+  .tv { margin-top: 24px; }
+
+  @media (max-width: 1100px) {
+    .wrap { overflow-x: auto; }
+    th { position: static; }
+    table { min-width: 1080px; }
+  }
+  @media (max-width: 720px) {
+    .bar { padding: 0 16px; }
+    .brand span { display: none; }
+    main { padding: 16px 16px 48px; }
+    .strip { flex-direction: column; align-items: stretch; padding: 16px; }
+    .strip .btn { justify-content: center; }
+    .head { flex-direction: column; gap: 4px; }
+    .stat { padding: 16px; }
+    .stat .v { font-size: 28px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid var(--rule); }
+    .facts { grid-template-columns: repeat(2, 1fr); }
+    .panel { padding: 16px 16px 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><h1>Weekly Scanner</h1><span>NSE · completed weekly candles</span></div>
+  <a class="btn" id="export" href="/api/export" download aria-disabled="true">
+    <svg viewBox="0 0 24 24"><path d="M12 15V3M7 10l5 5 5-5M5 21h14"/></svg>Export
+  </a>
+</header>
+
+<main>
+  <section class="strip" id="strip">
+    <div class="label" id="status" role="status" aria-live="polite">
+      <b>Holdings workbook</b> · drop the .xlsx here or choose it, and the scan runs on upload
+    </div>
+    <input type="file" id="file" accept=".xlsx,.xlsm">
+    <label class="btn primary" for="file" id="choose">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>Choose workbook
+    </label>
+  </section>
+
+  <section class="stats" aria-label="Scan summary">
+    <div class="stat"><div class="k">Qualifying stocks</div><div class="v" id="s-q">—</div><div class="s" id="s-q2">Both, HM only, Bollinger only</div></div>
+    <div class="stat"><div class="k">Scanned</div><div class="v" id="s-s">—</div><div class="s" id="s-s2">of the holdings universe</div></div>
+    <div class="stat"><div class="k">Not scanned</div><div class="v" id="s-n">—</div><div class="s" id="s-n2">unmapped, fetch failure, short history</div></div>
+    <div class="stat"><div class="k">Latest candle</div><div class="v" id="s-w">—</div><div class="s" id="s-w2">week of, Monday</div></div>
+  </section>
+
+  <div class="head">
+    <h2>Ranked signals</h2>
+    <p id="count"></p>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr>
+        <th class="n">Rank</th><th>Symbol</th><th class="n">Close</th><th>Category</th>
+        <th class="n">HM Black</th><th class="n">HM Red</th><th>HM Signal</th><th>Bollinger Signal</th>
+        <th class="n">BB Upper</th><th class="n">Bandwidth %</th><th>Why</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="empty" id="empty">Upload the holdings workbook to run this week's scan</td></tr></tbody>
+    </table>
+  </div>
+  <p class="foot">
+    Hilega Milega: Black = EMA(3) of RSI(9, Wilder), Red = WMA(21) of RSI; signal when Black crosses above Red.
+    Bollinger: SMA(20) ± 2 population SD; signal on the first close above the upper band after a 26-week bandwidth low.
+    A stock qualifies with a signal on one of the last 2 completed weekly candles. Both-signal stocks rank first.
+  </p>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="p-sym" tabindex="-1">
+  <div class="p-top">
+    <div><h3 id="p-sym"></h3><div class="nm" id="p-name"></div></div>
+    <button class="btn icon-btn" id="close" aria-label="Close">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="facts" id="p-facts"></div>
+  <p class="p-why" id="p-why"></p>
+  <div class="chart-title"><h4>Weekly close and Bollinger Bands</h4>
+    <div class="legend"><span style="--c: var(--ink)">Close</span><span style="--c: #9aa1b0">Bands</span><span style="--c: var(--accent)">Signal</span></div></div>
+  <svg class="chart" id="c-price" height="260"></svg>
+  <div class="chart-title"><h4>Hilega Milega</h4>
+    <div class="legend"><span style="--c: var(--ink)">Black EMA3(RSI9)</span><span style="--c: var(--hm-red)">Red WMA(21)</span></div></div>
+  <svg class="chart" id="c-hm" height="170"></svg>
+  <a class="btn tv" id="p-tv" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg><span></span>
+  </a>
+</aside>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const intf = new Intl.NumberFormat("en-IN");
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmt = (v) => v == null ? "—" : nf.format(v);
+const day = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${+d} ${MONTHS[m - 1]} ${y}`; };
+const ago = (a) => a === 0 ? "this week" : "1 week ago";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let rows = [], selected = null, lastFocus = null;
+
+/* ---------- upload and scan ---------- */
+const strip = $("strip");
+$("file").addEventListener("change", (e) => e.target.files[0] && runScan(e.target.files[0]));
+["dragenter", "dragover"].forEach((t) => strip.addEventListener(t, (e) => { e.preventDefault(); strip.classList.add("drag"); }));
+["dragleave", "drop"].forEach((t) => strip.addEventListener(t, (e) => { e.preventDefault(); strip.classList.remove("drag"); }));
+strip.addEventListener("drop", (e) => e.dataTransfer.files[0] && runScan(e.dataTransfer.files[0]));
+
+function setStatus(html, error = false) { $("status").innerHTML = html; $("status").classList.toggle("error", error); }
+
+async function runScan(file) {
+  const started = Date.now();
+  const tick = () => setStatus(`<b>Scanning ${esc(file.name)}</b> · fetching five years of weekly candles for every mapped stock, ${Math.round((Date.now() - started) / 1000)} s`);
+  tick(); const timer = setInterval(tick, 1000);
+  $("choose").setAttribute("aria-disabled", "true"); $("export").setAttribute("aria-disabled", "true");
+  document.querySelector(".wrap").setAttribute("aria-busy", "true");
+  $("empty") && ($("empty").textContent = "Scanning. This usually takes one to two minutes");
+  try {
+    const body = new FormData(); body.append("file", file);
+    const res = await fetch("/api/scan", { method: "POST", body });
+    const data = await res.json().catch(() => ({ error: `The server answered ${res.status}` }));
+    if (!res.ok) throw new Error(data.error || `The server answered ${res.status}`);
+    render(data);
+    setStatus(`<b>${esc(file.name)}</b> · scanned in ${Math.round((Date.now() - started) / 1000)} s. Choose another workbook to scan again`);
+    $("export").removeAttribute("aria-disabled");
+  } catch (err) {
+    setStatus(esc(err.message), true);
+    if (!rows.length) $("rows").innerHTML = `<tr><td colspan="11" class="empty" id="empty">No results. Fix the file and upload it again</td></tr>`;
+  } finally {
+    clearInterval(timer);
+    $("choose").removeAttribute("aria-disabled");
+    document.querySelector(".wrap").removeAttribute("aria-busy");
+    $("file").value = "";
+  }
+}
+
+function render({ summary: s, rows: r }) {
+  rows = r;
+  $("s-q").textContent = intf.format(s.qualifying);
+  $("s-q2").textContent = `${s.both} both · ${s.hm_only} HM only · ${s.bb_only} Bollinger only`;
+  $("s-s").textContent = intf.format(s.scanned);
+  $("s-s2").textContent = `of ${intf.format(s.universe)} holdings`;
+  $("s-n").textContent = intf.format(s.unmapped + s.fetch_failed + s.short);
+  $("s-n2").textContent = `${s.unmapped} unmapped · ${s.fetch_failed} fetch failure · ${s.short} short history`;
+  $("s-w").textContent = day(s.latest_week);
+  $("count").textContent = `${r.length} stocks · both-signal rows shaded`;
+  const sig = (w, a) => w ? `${day(w).slice(0, -5)}<span class="sub">${ago(a)}</span>` : `<span class="none">—</span>`;
+  $("rows").innerHTML = r.length ? r.map((x, i) => `
+    <tr tabindex="0" data-i="${i}" class="${x.both ? "both" : ""}">
+      <td class="n rank">${x.rank}</td>
+      <td><span class="sym">${esc(x.symbol)}</span><span class="sub">${esc(x.name)}</span></td>
+      <td class="n">${fmt(x.close)}</td>
+      <td class="cat ${x.both ? "both" : ""}"><i></i>${x.category}</td>
+      <td class="n">${fmt(x.black)}</td><td class="n">${fmt(x.red)}</td>
+      <td class="sig">${sig(x.hm_week, x.hm_age)}</td><td class="sig">${sig(x.bb_week, x.bb_age)}</td>
+      <td class="n">${fmt(x.bb_upper)}</td><td class="n">${fmt(x.bandwidth)}</td>
+      <td class="why">${esc(x.why).replace(/(\d{4})-(\d{2})-(\d{2})/g, "$1‑$2‑$3")}</td>
+    </tr>`).join("") : `<tr><td colspan="11" class="empty">No stock gave a signal on the last 2 completed candles</td></tr>`;
+}
+
+$("rows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-i]"); tr && openPanel(tr); });
+$("rows").addEventListener("keydown", (e) => {
+  const tr = e.target.closest("tr[data-i]"); if (!tr) return;
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPanel(tr); }
+  if (e.key === "ArrowDown") { e.preventDefault(); tr.nextElementSibling?.focus(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); tr.previousElementSibling?.focus(); }
+});
+
+/* ---------- detail panel ---------- */
+async function openPanel(tr) {
+  const x = rows[+tr.dataset.i];
+  if (selected) selected.removeAttribute("aria-selected");
+  selected = tr; tr.setAttribute("aria-selected", "true"); lastFocus = tr;
+  $("p-sym").textContent = x.symbol;
+  $("p-name").textContent = `${x.name} · ${x.industry}`;
+  $("p-facts").innerHTML = [
+    ["Close", fmt(x.close)], ["Category", x.category],
+    ["% above upper band", fmt(x.pct_above)], ["Bandwidth %", fmt(x.bandwidth)],
+  ].map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("");
+  $("p-why").textContent = x.why.charAt(0).toUpperCase() + x.why.slice(1);
+  $("p-tv").href = `https://www.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(x.symbol)}`;
+  $("p-tv").querySelector("span").textContent = `Open NSE:${x.symbol} in TradingView`;
+  $("c-price").innerHTML = $("c-hm").innerHTML = "";
+  document.body.classList.add("open"); $("panel").focus();
+  const res = await fetch(`/api/series/${encodeURIComponent(x.symbol)}`);
+  if (!res.ok) { $("p-why").textContent = "Chart data is not available. Run the scan again"; return; }
+  drawCharts(await res.json(), x);
+}
+function closePanel() {
+  document.body.classList.remove("open"); $("tip").style.opacity = 0;
+  lastFocus?.focus();
+}
+$("close").addEventListener("click", closePanel);
+$("scrim").addEventListener("click", closePanel);
+document.addEventListener("keydown", (e) => e.key === "Escape" && document.body.classList.contains("open") && closePanel());
+
+/* ---------- charts (plain SVG) ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent && parent.appendChild(n); return n; };
+const PAD = { l: 8, r: 56, t: 8, b: 24 };
+
+function frame(svg, d, keys, fixed) {
+  const W = svg.clientWidth, H = +svg.getAttribute("height");
+  const vals = keys.flatMap((k) => d[k]).filter((v) => v != null).concat(fixed || []);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const n = d.dates.length;
+  const x = (i) => PAD.l + (i / (n - 1)) * (W - PAD.l - PAD.r);
+  const y = (v) => PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  // muted grid: 4 horizontal rules with right-hand labels, year ticks along the bottom
+  for (let k = 0; k <= 3; k++) {
+    const v = lo + ((hi - lo) * (k + 0.5)) / 4;
+    el("line", { x1: PAD.l, x2: W - PAD.r, y1: y(v), y2: y(v), stroke: "rgba(28,43,71,0.08)" }, svg);
+    el("text", { x: W - PAD.r + 8, y: y(v) + 4, fill: "#5f687c", "font-size": 11 }, svg).textContent = v >= 1000 ? intf.format(Math.round(v)) : v.toFixed(v < 100 ? 1 : 0);
+  }
+  d.dates.forEach((dt, i) => {
+    if (i && dt.slice(5, 7) === "01" && d.dates[i - 1].slice(5, 7) !== "01") {
+      el("line", { x1: x(i), x2: x(i), y1: PAD.t, y2: H - PAD.b, stroke: "rgba(28,43,71,0.08)" }, svg);
+      el("text", { x: x(i) + 4, y: H - 8, fill: "#5f687c", "font-size": 11 }, svg).textContent = dt.slice(0, 4);
+    }
+  });
+  return { x, y, W, H };
+}
+const path = (arr, x, y) => arr.reduce((p, v, i) => v == null ? p : p + `${p && arr[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`, "");
+
+function drawCharts(d, row) {
+  const P = $("c-price"), H = $("c-hm");
+  const fp = frame(P, d, ["close", "bb_upper", "bb_lower"]);
+  // band fill between upper and lower
+  let band = "", back = "";
+  d.dates.forEach((_, i) => { if (d.bb_upper[i] != null) band += `${band ? "L" : "M"}${fp.x(i)},${fp.y(d.bb_upper[i])}`; });
+  for (let i = d.dates.length - 1; i >= 0; i--) if (d.bb_lower[i] != null) back += `L${fp.x(i)},${fp.y(d.bb_lower[i])}`;
+  el("path", { d: band + back + "Z", fill: "rgba(28,43,71,0.05)" }, P);
+  ["bb_upper", "bb_lower"].forEach((k) => el("path", { d: path(d[k], fp.x, fp.y), fill: "none", stroke: "#9aa1b0", "stroke-width": 1 }, P));
+  el("path", { d: path(d.bb_mid, fp.x, fp.y), fill: "none", stroke: "#9aa1b0", "stroke-width": 1, "stroke-dasharray": "3 3" }, P);
+  el("path", { d: path(d.close, fp.x, fp.y), fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, "stroke-linejoin": "round" }, P);
+
+  const fh = frame(H, d, ["black", "red"], [30, 70]);
+  el("line", { x1: PAD.l, x2: fh.W - PAD.r, y1: fh.y(50), y2: fh.y(50), stroke: "rgba(28,43,71,0.2)", "stroke-dasharray": "2 4" }, H);
+  el("path", { d: path(d.red, fh.x, fh.y), fill: "none", stroke: "var(--hm-red)", "stroke-width": 1.5 }, H);
+  el("path", { d: path(d.black, fh.x, fh.y), fill: "none", stroke: "var(--ink)", "stroke-width": 1.5 }, H);
+
+  // signal markers: breakout candle, squeeze candle, HM crossover
+  const at = (iso) => d.dates.indexOf(iso);
+  const mark = (svg, f, i, v, label, ring) => {
+    if (i < 0 || v == null) return;
+    el("line", { x1: f.x(i), x2: f.x(i), y1: PAD.t, y2: f.H - PAD.b, stroke: "rgba(194,87,26,0.35)", "stroke-dasharray": "2 3" }, svg);
+    el("circle", { cx: f.x(i), cy: f.y(v), r: 4, fill: ring ? "var(--card)" : "var(--accent)", stroke: "var(--accent)", "stroke-width": 1.5 }, svg);
+    const t = el("text", { x: f.x(i) - 6, y: PAD.t + 10, fill: "#a3470f", "font-size": 11, "text-anchor": "end" }, svg); t.textContent = label;
+  };
+  if (row.bb_week) { mark(P, fp, at(row.squeeze_week), d.close[at(row.squeeze_week)], "Squeeze", true); mark(P, fp, at(row.bb_week), d.close[at(row.bb_week)], "Breakout"); }
+  if (row.hm_week) mark(H, fh, at(row.hm_week), d.black[at(row.hm_week)], "Cross");
+
+  // hover: one crosshair across both charts
+  const guides = [P, H].map((svg) => el("line", { y1: PAD.t, y2: +svg.getAttribute("height") - PAD.b, stroke: "var(--ink)", "stroke-opacity": 0, "stroke-width": 1 }, svg));
+  const tip = $("tip");
+  const move = (svg, e) => {
+    const r = svg.getBoundingClientRect(), n = d.dates.length;
+    const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - PAD.l) / (r.width - PAD.l - PAD.r)) * (n - 1))));
+    guides.forEach((g) => { g.setAttribute("x1", fp.x(i)); g.setAttribute("x2", fp.x(i)); g.setAttribute("stroke-opacity", 0.35); });
+    const line = (k, v) => `<div><span>${k}</span>${fmt(v)}</div>`;
+    tip.innerHTML = `<b>Week of ${day(d.dates[i])}</b>` + line("Close", d.close[i]) + line("BB upper", d.bb_upper[i]) +
+      line("BB middle", d.bb_mid[i]) + line("BB lower", d.bb_lower[i]) + line("HM black", d.black[i]) + line("HM red", d.red[i]);
+    const tx = Math.min(e.clientX + 16, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = `${tx}px`; tip.style.top = `${e.clientY + 16}px`; tip.style.opacity = 1;
+  };
+  [P, H].forEach((svg) => {
+    svg.onmousemove = (e) => move(svg, e);
+    svg.onmouseleave = () => { tip.style.opacity = 0; guides.forEach((g) => g.setAttribute("stroke-opacity", 0)); };
+  });
+}
+</script>
+</body>
+</html>

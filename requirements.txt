@@ -1,0 +1,6 @@
+pandas>=2.1
+numpy>=1.26
+openpyxl>=3.1
+requests>=2.31
+yfinance>=0.2.54
+flask>=3.0  # website only (web/app.py)
